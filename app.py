@@ -170,12 +170,12 @@ class SpriteCache:
             if self.data is not None and now - self.ts < 60:
                 return self.data
         result = {"github": None, "error": None}
-        urls = ["http://sprite.internal/v1/gateway/list", "https://api.sprites.dev/v1/gateway/list"]
+        urls = ["http://sprite.internal/v1/gateway/list?provider=github", "https://api.sprites.dev/v1/gateway/list?provider=github"]
         for u in urls:
             try:
                 req = Request(u, headers={"Accept": "application/json"})
                 with urlopen(req, timeout=4) as r:
-                    body = r.read(65536)
+                    body = r.read(1048576)
                     data = json.loads(body.decode("utf-8", "replace"))
                 conns = data.get("connections", []) if isinstance(data, dict) else []
                 for c in conns:
