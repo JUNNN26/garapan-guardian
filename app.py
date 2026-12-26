@@ -192,6 +192,7 @@ class SpriteCache:
         return result
 
 SPRITE = SpriteCache()
+LAST_SYNC = [0.0]
 
 def connector_status():
     res = SPRITE.fetch()
@@ -426,6 +427,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             with LOCK:
                 st = rollover(dict(STATE or load_state()), today_str())
+                if sum(1 for t in st.get("tasks", []) if t.get("custom")) >= 20:
+                    self._send(400, {"error": "custom task limit reached"})
+                    return
                 mx = max([t.get("id", 0) for t in st.get("tasks", [])] + [0])
                 st.setdefault("tasks", []).append({"id": mx + 1, "title": title, "done": False, "custom": True})
                 save_state(st)
@@ -448,6 +452,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True})
             return
         if self.path == "/api/sync":
+            if time.time() - LAST_SYNC[0] < 60:
+                self._send(429, {"ok": False, "error": "sync cooldown, try again in a minute"})
+                return
+            LAST_SYNC[0] = time.time()
             with LOCK:
                 st = rollover(dict(STATE or load_state()), today_str())
             result = sync_github(st)
